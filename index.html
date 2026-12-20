@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TakeMedicine - Prototipo</title>
+<style>
+:root{--bg:#f4f7fa;--card:#fff;--ink:#1b2a3a;--muted:#5a6b7b;--brand:#1f4e79;--ok:#2e7d32;--warn:#b26a00;--bad:#c62828;--line:#d5dde5;--fs:16px}
+@media (prefers-color-scheme:dark){:root{--bg:#10161d;--card:#1a232d;--ink:#e8eef4;--muted:#9fb0c0;--brand:#6aa9e0;--line:#2c3947}}
+body.big{--fs:22px}
+*{box-sizing:border-box}body{margin:0;font:var(--fs)/1.4 Arial,sans-serif;background:var(--bg);color:var(--ink)}
+header{padding:12px 16px;background:var(--brand);color:#fff;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+header h1{margin:0;font-size:1.2em}
+main{max-width:760px;margin:0 auto;padding:12px}
+nav{display:flex;gap:6px;margin-bottom:12px}
+nav button{flex:1}
+button{font:inherit;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.p{background:var(--brand);color:#fff;border-color:var(--brand)}button.ok{background:var(--ok);color:#fff;border-color:var(--ok)}
+button.on{outline:3px solid var(--brand)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.tag{font-size:.8em;padding:2px 8px;border-radius:99px;border:1px solid var(--line);color:var(--muted)}
+.ring{border-color:var(--bad);animation:b 1s infinite}@keyframes b{50%{background:rgba(198,40,40,.15)}}
+input{font:inherit;padding:8px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);width:100%}
+label{display:block;font-size:.85em;color:var(--muted);margin-top:6px}
+.sim{background:var(--card);border:1px dashed var(--brand);border-radius:10px;padding:10px;margin-bottom:12px}
+.hide{display:none}small{color:var(--muted)}
+.banner{background:#fff3cd;color:#5c4400;border-radius:8px;padding:8px 10px;margin-bottom:10px}
+table{width:100%;border-collapse:collapse}td,th{padding:6px;border-bottom:1px solid var(--line);text-align:left;font-size:.9em}
+</style>
+</head>
+<body>
+<header><h1>TakeMedicine <small style="color:#cfe3f5">prototipo funcional</small></h1>
+<div class="row"><button id="bigBtn">Modo sencillo</button></div></header>
+<main>
+<div class="sim">
+  <b>Simulador de tiempo</b> <small>(para demostrar el escalamiento sin esperar)</small>
+  <div class="row" style="margin-top:6px"><span id="clock" class="tag">--:--</span>
+    <button data-adv="1">+1 min</button><button data-adv="10">+10 min</button><button data-adv="30">+30 min</button><button data-adv="60">+1 h</button>
+    <button id="netBtn">Internet: ON</button><button id="demoBtn" class="p">Cargar datos de ejemplo</button></div>
+</div>
+<div id="offBanner" class="banner hide">Sin internet: las alarmas locales funcionan, pero el aviso al cuidador se enviará al reconectar. La falta de confirmación no demuestra que la dosis se haya omitido.</div>
+<nav><button data-tab="hoy" class="on">Hoy</button><button data-tab="meds">Medicamentos</button><button data-tab="care">Círculo de cuidado</button><button data-tab="hist">Historial</button></nav>
+
+<section id="hoy"><div id="doses"></div></section>
+
+<section id="meds" class="hide">
+  <div class="card"><b>Registrar medicamento</b>
+    <label>Nombre</label><input id="mName" placeholder="Ej. Metformina">
+    <label>Dosis</label><input id="mDose" placeholder="Ej. 850 mg">
+    <label>Horarios (separados por coma, HH:MM)</label><input id="mTimes" placeholder="08:00, 20:00">
+    <label>Existencias (unidades)</label><input id="mStock" type="number" min="0" value="30">
+    <div class="row" style="margin-top:8px"><button class="p" id="addMed">Guardar</button><span id="mErr" style="color:var(--bad)"></span></div></div>
+  <div id="medList"></div>
+</section>
+
+<section id="care" class="hide">
+  <div class="card"><b>Invitar cuidador</b>
+    <label>Nombre</label><input id="cName" placeholder="Ej. Ana López"><label>Parentesco</label><input id="cRel" placeholder="Hija">
+    <div class="row" style="margin-top:8px"><button class="p" id="invite">Enviar invitación</button><span id="cErr" style="color:var(--bad)"></span></div></div>
+  <div id="cgList"></div>
+  <div class="card"><b>Vista del cuidador: avisos recibidos</b><div id="alerts"><small>Sin avisos</small></div></div>
+</section>
+
+<section id="hist" class="hide">
+  <div class="card"><div class="row"><b>Historial de tomas</b><span id="adh" class="tag"></span><button id="csv">Descargar CSV</button></div><div id="histT"></div></div>
+</section>
+</main>
+<script src="src/core.js"></script>
+<script>
+const s = TM.createStore();
+let now = new Date(); now.setHours(7,50,0,0); now = now.getTime();
+const $ = id => document.getElementById(id);
+const day0 = () => { const d=new Date(now); d.setHours(0,0,0,0); return d.getTime(); };
+let ringing = {};
+function run(events){ events.forEach(e=>{ if(e.type==='alarm') ringing[e.doseId]=true; }); render(); }
+function advance(min){ const step=Math.min(min,1); let left=min; while(left>0){ const d=Math.min(step,left); now+=d*TM.MIN; left-=d; run(TM.tick(s, now)); } }
+function medOf(id){ return s.meds.find(m=>m.id===id); }
+function render(){
+  $('clock').textContent = TM.fmtDate(now)+' '+TM.fmt(now);
+  $('offBanner').classList.toggle('hide', s.online);
+  $('netBtn').textContent = 'Internet: '+(s.online?'ON':'OFF (modo avión)');
+  const ds = s.doses.slice().sort((a,b)=>a.scheduledAt-b.scheduledAt);
+  $('doses').innerHTML = ds.length ? ds.map(d=>{ const m=medOf(d.medId)||{name:'?',dose:''}; const late=(now-d.scheduledAt)/TM.MIN;
+    const st = d.status==='pending' ? (late>=0 ? (ringing[d.id]?'Alarma sonando':'Hora de tomarla') : 'Programada') : d.status==='taken'?'Tomada':d.status==='skipped'?'Omitida':d.status;
+    return `<div class="card ${d.status==='pending'&&ringing[d.id]?'ring':''}"><div class="row"><b>${TM.fmt(d.scheduledAt)} - ${m.name}</b><span class="tag">${m.dose}</span><span class="tag">${st}</span>${d.caregiverAlerted&&d.status==='pending'?'<span class="tag" style="color:var(--bad)">Cuidador avisado</span>':''}</div>
+    ${d.status==='pending'?`<div class="row" style="margin-top:8px"><button class="ok" data-act="take" data-id="${d.id}">Ya la tomé</button><button data-act="post" data-id="${d.id}">Posponer 15 min</button><button data-act="skip" data-id="${d.id}">Omitir</button></div>`:''}</div>`;}).join('') : '<div class="card"><small>No hay tomas programadas. Registra un medicamento o carga los datos de ejemplo.</small></div>';
+  $('medList').innerHTML = s.meds.map(m=>`<div class="card"><div class="row"><b>${m.name}</b><span class="tag">${m.dose}</span><span class="tag">${m.times.join(', ')}</span><span class="tag">Existencias: ${m.stock} (${TM.daysOfStock(m)} días)</span><button data-act="del" data-id="${m.id}">Eliminar</button></div></div>`).join('');
+  $('cgList').innerHTML = s.caregivers.map(c=>`<div class="card"><div class="row"><b>${c.name}</b><span class="tag">${c.relation||'Cuidador'}</span><span class="tag">${{invited:'Invitación pendiente',active:'Activo (con consentimiento)',revoked:'Revocado'}[c.status]}</span>${c.status==='invited'?`<button data-act="acc" data-id="${c.id}">Simular: el cuidador acepta</button>`:''}${c.status==='active'?`<button data-act="rev" data-id="${c.id}">Revocar</button>`:''}</div></div>`).join('');
+  const al = s.alerts.slice().reverse();
+  $('alerts').innerHTML = al.length ? al.map(a=>`<div class="card"><span class="tag">${a.type==='refill'?'Resurtido':'Toma sin confirmar'}</span> ${a.text}</div>`).join('') + (s.pendingAlerts.length?`<small>${s.pendingAlerts.length} aviso(s) en cola por falta de internet</small>`:'') : '<small>Sin avisos</small>';
+  const h = TM.history(s); const a = TM.adherence(s);
+  $('adh').textContent = a===null?'Sin datos':'Adherencia: '+a+'%';
+  $('histT').innerHTML = h.length ? '<table><tr><th>Fecha</th><th>Hora</th><th>Medicamento</th><th>Estado</th></tr>'+h.map(r=>`<tr><td>${r.fecha}</td><td>${r.hora}</td><td>${r.medicamento} ${r.dosis}</td><td>${r.estado==='taken'?'Tomada '+r.confirmada:r.estado==='skipped'?'Omitida':r.estado}</td></tr>`).join('')+'</table>' : '<small>Aún no hay tomas registradas.</small>';
+}
+document.addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return;
+  if(b.dataset.tab){ document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b)); ['hoy','meds','care','hist'].forEach(t=>$(t).classList.toggle('hide',t!==b.dataset.tab)); return; }
+  if(b.dataset.adv){ advance(+b.dataset.adv); return; }
+  const id=b.dataset.id, act=b.dataset.act;
+  if(act==='take'){ TM.confirmDose(s,id,now); delete ringing[id]; }
+  if(act==='post'){ TM.postponeDose(s,id,15); delete ringing[id]; }
+  if(act==='skip'){ TM.skipDose(s,id); delete ringing[id]; }
+  if(act==='del'){ TM.deleteMedication(s,id); }
+  if(act==='acc'){ TM.acceptInvitation(s,id,now); }
+  if(act==='rev'){ TM.revokeCaregiver(s,id); }
+  render(); });
+$('netBtn').onclick=()=>{ TM.setOnline(s,!s.online,now); render(); };
+$('bigBtn').onclick=()=>document.body.classList.toggle('big');
+$('addMed').onclick=()=>{ const r=TM.addMedication(s,{name:$('mName').value,dose:$('mDose').value,times:$('mTimes').value.split(',').map(x=>x.trim()).filter(Boolean),stock:parseInt($('mStock').value,10)});
+  $('mErr').textContent = r.ok?'':r.errors.join('. '); if(r.ok){ ['mName','mDose','mTimes'].forEach(i=>$(i).value=''); TM.generateDosesForDay(s,day0()); } render(); };
+$('invite').onclick=()=>{ const r=TM.inviteCaregiver(s,{name:$('cName').value,relation:$('cRel').value}); $('cErr').textContent=r.ok?'':r.errors.join('. '); if(r.ok){$('cName').value='';$('cRel').value='';} render(); };
+$('demoBtn').onclick=()=>{ if(s.meds.length) return;
+  TM.addMedication(s,{name:'Metformina',dose:'850 mg',times:['08:00','20:00'],stock:12});
+  TM.addMedication(s,{name:'Losartán',dose:'50 mg',times:['08:00'],stock:30});
+  const c=TM.inviteCaregiver(s,{name:'Ana López',relation:'Hija'}).caregiver; TM.acceptInvitation(s,c.id,now);
+  TM.generateDosesForDay(s,day0()); render(); };
+$('csv').onclick=()=>{ const blob=new Blob([TM.exportCSV(s)],{type:'text/csv'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='historial_takemedicine.csv'; a.click(); };
+render();
+</script>
+</body></html>

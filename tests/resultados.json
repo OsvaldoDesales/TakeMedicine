@@ -1,0 +1,91 @@
+{
+  "total": 14,
+  "aprobados": 14,
+  "casos": [
+    {
+      "id": "CP01",
+      "req": "RF02",
+      "desc": "Registrar medicamento válido",
+      "ok": true
+    },
+    {
+      "id": "CP02",
+      "req": "RF02",
+      "desc": "Rechazar medicamento sin nombre, dosis u horario inválido",
+      "ok": true
+    },
+    {
+      "id": "CP03",
+      "req": "RF02",
+      "desc": "Editar y eliminar medicamento",
+      "ok": true
+    },
+    {
+      "id": "CP04",
+      "req": "RF03",
+      "desc": "Generar tomas del día sin duplicarlas",
+      "ok": true
+    },
+    {
+      "id": "CP05",
+      "req": "RF03/RNF03",
+      "desc": "Alarma local sin internet (modo avión) con retraso < 1 min",
+      "ok": true
+    },
+    {
+      "id": "CP06",
+      "req": "RF04",
+      "desc": "Confirmar toma descuenta existencias y se guarda en historial",
+      "ok": true
+    },
+    {
+      "id": "CP07",
+      "req": "RF04",
+      "desc": "Posponer reprograma la toma; omitir la cierra",
+      "ok": true
+    },
+    {
+      "id": "CP08",
+      "req": "RF06",
+      "desc": "Escalamiento: notificación, alarma a 10 min y aviso a 30 min",
+      "ok": true
+    },
+    {
+      "id": "CP09",
+      "req": "RF06",
+      "desc": "Si el paciente confirma a tiempo no se avisa al cuidador",
+      "ok": true
+    },
+    {
+      "id": "CP10",
+      "req": "RF05",
+      "desc": "Sin consentimiento (invitado) o revocado no hay avisos",
+      "ok": true
+    },
+    {
+      "id": "CP11",
+      "req": "RF06",
+      "desc": "Sin internet el aviso al cuidador se encola y se entrega al reconectar",
+      "ok": true
+    },
+    {
+      "id": "CP12",
+      "req": "RF08",
+      "desc": "Alerta de resurtido con existencias para 5 días o menos",
+      "ok": true
+    },
+    {
+      "id": "CP13",
+      "req": "RF07",
+      "desc": "Exportar historial en CSV con encabezados y datos",
+      "ok": true
+    },
+    {
+      "id": "CP14",
+      "req": "RNF02",
+      "desc": "Procesar 2,000 tomas en un ciclo del motor en menos de 200 ms",
+      "ok": true
+    }
+  ],
+  "cp14ms": "3.8"
+}
